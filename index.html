@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地视频合成</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#eef2f6;color:#172c43;max-width:720px;margin:40px auto;padding:0 20px}
+main,section{background:white;border-radius:14px;padding:24px;margin:16px 0}
+label{display:block;margin:12px 0}input:not([type=checkbox]),select{display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #9aaabd;border-radius:6px}
+button,a{cursor:pointer}button{background:#245a94;color:white;border:0;padding:10px 18px;border-radius:6px}li{margin:12px 0;overflow-wrap:anywhere}
+</style>
+<h1>本地视频合成</h1>
+<main>
+<form id="form">
+<label>模板<select id="template"></select></label>
+<label>姓名<input id="name" maxlength="40" required></label>
+<label>生日<input id="birthday" type="date" required></label>
+<label>日期<input id="date" type="date" required></label>
+<label><input id="speak" type="checkbox"> 使用已配置的 HTTPS TTS 服务</label>
+<button>提交任务</button>
+<p id="message" role="status"></p>
+</form>
+</main>
+<section><h2>任务</h2><ul id="jobs"></ul></section>
+<script>
+const el=id=>document.getElementById(id);
+el('date').value=new Date().toLocaleDateString('sv-SE');
+async function post(path,data){
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const j=await r.json(); if(!r.ok)throw Error(j.error||'请求失败');return j;
+}
+async function refresh(){
+ try{
+ const jobs=await (await fetch('/api/jobs')).json(); el('jobs').replaceChildren();
+ for(const job of jobs){
+ const li=document.createElement('li');li.textContent=job.id.slice(0,8)+' · '+job.status+(job.error?' · '+job.error:'')+' ';
+ if(job.status==='done'){const a=document.createElement('a');a.href='/videos/'+job.id;a.textContent='下载';li.append(a)}
+ if(['queued','running'].includes(job.status)){const b=document.createElement('button');b.textContent='取消';b.onclick=async()=>{try{await post('/api/cancel',{id:job.id});await refresh()}catch(e){el('message').textContent=e.message}};li.append(b)}
+ el('jobs').append(li);
+ }
+ }catch(e){el('message').textContent=e.message}
+}
+el('form').onsubmit=async e=>{
+ e.preventDefault();
+ try{await post('/api/jobs',Object.fromEntries(['name','birthday','date','template','speak'].map(k=>[k,k==='speak'?el(k).checked:el(k).value])));el('message').textContent='任务已提交';await refresh()}
+ catch(e){el('message').textContent=e.message}
+};
+fetch('/api/templates').then(r=>r.json()).then(items=>{for(const item of items){const o=document.createElement('option');o.value=item.id;o.textContent=item.label;el('template').append(o)}}).catch(e=>el('message').textContent=e.message);
+refresh();setInterval(refresh,2000);
+</script>
+</html>

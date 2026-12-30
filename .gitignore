@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.key
+*.pem
+*.crt
+.env
+runtime/
+templates/*
+!templates/README.md
